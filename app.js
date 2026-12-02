@@ -6,7 +6,7 @@ const CFG = {
   tenantId: 'cabd6ee6-577e-40d0-905d-75336bb52c02',
   siteHost: 'workmsp.sharepoint.com',
   sitePath: '/sites/BiometricoBETON',
-  diasLaborables: [1, 2, 3, 4, 5, 6], // lunes a sábado (0 = domingo): un día laborable sin marcaciones cuenta como "sin registro"
+  diasLaborables: [1, 2, 3, 4, 5], // lunes a viernes (0 = domingo). Sábado y domingo: si marcan se muestra normal; si no, "Fin de semana" (no es falta)
   utcOffsetHoras: -5,            // Colombia, sin horario de verano
   maxDiasConsulta: 93,
   inactividadMin: 30,            // cierra sesión tras 30 min sin actividad
@@ -281,7 +281,7 @@ function calcularPlanilla(emp, mpio) {
     const j = porClave.get(e.cedula + '|' + d);
     if (j) filas.push({ ...j, nombre: e.nombre || j.nombre });
     else {
-      const estado = d === t ? 'pend' : esLaborable(d) && e.activo !== false ? 'no' : 'off';
+      const estado = d === t ? 'pend' : e.activo === false ? 'inact' : esLaborable(d) ? 'no' : 'off';
       filas.push({ dia: d, cedula: e.cedula, nombre: e.nombre, entrada: null, salida: null, ialm: null, falm: null, horas: null, faltan: [], estado });
     }
   }
@@ -292,7 +292,8 @@ const ESTADO = {
   curso: { txt: 'En jornada', pill: 'p-info', cell: 'c-ok', ico: '✓' },
   inc: { txt: 'Incompleta', pill: 'p-warn', cell: 'c-inc', ico: '!' },
   no: { txt: 'Sin registro', pill: 'p-bad', cell: 'c-no', ico: '✕' },
-  off: { txt: 'Domingo', pill: 'p-neutral', cell: 'c-off', ico: '·' },
+  off: { txt: 'Fin de semana', pill: 'p-neutral', cell: 'c-off', ico: '·' },
+  inact: { txt: 'Inactivo', pill: 'p-neutral', cell: 'c-off', ico: '·' },
   pend: { txt: 'Pendiente', pill: 'p-neutral', cell: 'c-pend', ico: '…' },
 };
 
@@ -354,7 +355,7 @@ function renderChartDias() {
   dias.forEach((d, i) => {
     const x = L + i * step + (step - bw) / 2, { ok, no } = c[d];
     const yOk = y(ok), yTop = y(ok + no), gap = ok && no ? 2 : 0;
-    const extra = d === hoy() ? '<div>Hoy: aún pueden marcar</div>' : !esLaborable(d) ? '<div>Domingo</div>' : '';
+    const extra = d === hoy() ? '<div>Hoy: aún pueden marcar</div>' : !esLaborable(d) ? '<div>Fin de semana (no cuenta como falta)</div>' : '';
     const tipHtml = esc(`<b>${cap(fmtFechaLarga(d))}</b><div class="t-row"><i class="sw sw-ok"></i>Registraron: ${ok}</div><div class="t-row"><i class="sw sw-late"></i>Sin registro: ${no}</div>${extra}`);
     s += `<g class="col" data-tip="${tipHtml}">`;
     if (ok) s += barPath(x, yOk, bw, H - B - yOk, !no, 'seg-ok');
@@ -494,7 +495,7 @@ function renderJornadas() {
   const [a, z] = paginar('jornadas', filas.length);
   if (!filas.length) { tb.innerHTML = '<tr><td colspan="8" class="empty">Sin días para mostrar</td></tr>'; return; }
   tb.innerHTML = filas.slice(a, z).map((p) => {
-    const vacio = ['no', 'off', 'pend'].includes(p.estado);
+    const vacio = ['no', 'off', 'inact', 'pend'].includes(p.estado);
     const c = (v) => (vacio ? '' : fmtHora(v));
     return `<tr class="r-${p.estado}"><td>${cap(fmtFechaLarga(p.dia))}</td>
       <td><div class="w-name">${esc(p.nombre)}</div><div class="w-sub">CC ${esc(p.cedula)}</div></td>
@@ -642,7 +643,7 @@ async function exportar() {
   const hm = (min) => (min == null ? '' : fmtHora(min));
   // Sábana: la misma tabla de la pantalla (respeta búsqueda y filtro de estado)
   const sabanaXls = sabana().map((p) => {
-    const vacio = ['no', 'off', 'pend'].includes(p.estado);
+    const vacio = ['no', 'off', 'inact', 'pend'].includes(p.estado);
     const v = (m) => (vacio ? '' : hm(m));
     return {
       Fecha: fmtFecha(p.dia), Dia: cap(DIAS[dow(p.dia)]), Empleado: p.nombre, Cedula: p.cedula,
@@ -653,7 +654,7 @@ async function exportar() {
   const info = [
     { Campo: 'Exportado por', Valor: usuario }, { Campo: 'Fecha de exportación', Valor: new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' }) },
     { Campo: 'Filtros', Valor: filtros }, { Campo: 'Marcaciones', Valor: state.filtrados.length },
-    { Campo: 'Días laborables', Valor: 'Lunes a sábado. Un día laborable sin marcaciones figura como "Sin registro".' },
+    { Campo: 'Días laborables', Valor: 'Lunes a viernes: un día sin marcaciones figura como "Sin registro". Sábado y domingo: si no hay marcaciones figura como "Fin de semana" y no cuenta como falta.' },
     { Campo: 'Horas trabajadas', Valor: 'Salida − entrada − almuerzo. Vacío si falta la entrada o la salida.' },
     { Campo: 'Aviso', Valor: 'Información confidencial de BETON INGENIEROS. Esta exportación quedó registrada.' },
   ];
