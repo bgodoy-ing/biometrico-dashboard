@@ -148,18 +148,22 @@ async function arrancarApp() {
     loading('Verificando tu acceso…');
     state.me = await graph('/me?$select=displayName,mail,userPrincipalName');
     state.siteId = (await graph(`/sites/${CFG.siteHost}:${CFG.sitePath}?$select=id`)).id;
+    const correos = [state.me.mail, state.me.userPrincipalName].filter(Boolean).map((s) => s.toLowerCase());
+    // Llave de acceso: solo el grupo "Administradores Panel" (y los propietarios) pueden leer LogCambios.
+    // Los celulares (grupo Dispositivos) no tienen acceso a esa lista, así que no pueden entrar al panel.
+    try { await graph(`/sites/${state.siteId}/lists/LogCambios/items?$top=1&$select=id`); }
+    catch (e) {
+      if (e.status !== 403 && e.status !== 404) throw e;
+      show('vLogin');
+      $('#btnLogin').lastChild.textContent = ' Ingresar con otra cuenta';
+      $('#loginMsg').textContent = `La cuenta ${correos[0] || ''} no pertenece al grupo Administradores Panel. Pide acceso al administrador del sitio.`;
+      return;
+    }
     const emps = await graphAll(`/sites/${state.siteId}/lists/Empleados/items?$top=999&$expand=fields($select=Title,Nombres,Apellidos,Correo,Cargo,Area,Sede,Rol,Activo)`);
     state.empleados = emps.map((i) => mapEmpleado(i.fields));
 
-    const correos = [state.me.mail, state.me.userPrincipalName].filter(Boolean).map((s) => s.toLowerCase());
     const yo = state.empleados.find((e) => e.correo && correos.includes(e.correo));
-    if (!yo || yo.rol !== 'Administrador' || !yo.activo) {
-      show('vLogin');
-      $('#btnLogin').lastChild.textContent = ' Ingresar con otra cuenta';
-      $('#loginMsg').textContent = `La cuenta ${correos[0] || ''} no está registrada como Administrador activo en la lista Empleados.`;
-      return;
-    }
-    entrar(yo.nombre || state.me.displayName);
+    entrar((yo && yo.nombre) || state.me.displayName);
     await consultar();
   } catch (e) {
     console.error(e);
