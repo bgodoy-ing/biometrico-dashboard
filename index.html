@@ -68,6 +68,9 @@
       <button class="nav-item" data-tab="auditoria">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
         <span>Exportaciones</span></button>
+      <button class="nav-item" data-tab="cambios">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+        <span>Log de cambios</span></button>
     </nav>
     <div class="side-user">
       <div class="avatar" id="userIni"></div>
@@ -202,6 +205,18 @@
           <div class="table-wrap">
             <table class="tbl" id="tblAuditoria">
               <thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Filtros</th><th class="num">Registros</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+      <!-- LOG DE CAMBIOS -->
+      <section id="tab-cambios" class="tab" hidden>
+        <article class="card card-table">
+          <header class="card-h"><div><h2>Log de cambios</h2><p>Marcaciones modificadas directamente en SharePoint, fuera de la app · últimos 200 · solo lectura</p></div></header>
+          <div class="table-wrap">
+            <table class="tbl" id="tblCambios">
+              <thead><tr><th>Modificado</th><th>Modificado por</th><th>Registro</th><th>Lista</th><th>Creado</th><th>Detalle</th></tr></thead>
               <tbody></tbody>
             </table>
           </div>

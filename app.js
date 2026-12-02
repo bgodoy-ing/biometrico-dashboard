@@ -615,6 +615,24 @@ async function renderAuditoria() {
   }
 }
 
+/* ---------------- Log de cambios (lista LogCambios, la llena el flujo de alertas) ---------------- */
+const fmtFH = (iso) => { if (!iso) return ''; const d = new Date(iso); return `${fmtFecha(ymdLocal(d))} · ${fmtHora(minutosLocal(d))}`; };
+async function renderCambios() {
+  const tb = $('#tblCambios tbody');
+  tb.innerHTML = '<tr><td colspan="6" class="empty">Cargando…</td></tr>';
+  try {
+    const items = DEMO ? demoCambios() : (await graph(`/sites/${state.siteId}/lists/LogCambios/items?$top=200&$orderby=createdDateTime desc&$expand=fields($select=Title,Registro,ModificadoPor,FechaCreacion,FechaModificacion,Detalle)`)).value;
+    tb.innerHTML = items.length ? items.map((i) => {
+      const f = i.fields, reg = String(f.Registro || ''), k = reg.indexOf(' - ');
+      const regHtml = k > 0 ? `<div>${esc(reg.slice(k + 3))}</div><div class="muted" style="font-size:12px">${esc(reg.slice(0, k))}</div>` : esc(reg);
+      return `<tr><td><b>${fmtFH(f.FechaModificacion || i.createdDateTime)}</b></td><td>${esc(f.ModificadoPor)}</td><td>${regHtml}</td><td><span class="pill p-warn">${esc(f.Title)}</span></td><td>${fmtFH(f.FechaCreacion)}</td><td>${esc(f.Detalle)}</td></tr>`;
+    }).join('') : '<tr><td colspan="6" class="empty">Sin cambios detectados: nadie ha modificado registros por fuera de la app</td></tr>';
+  } catch (e) {
+    const sinPermiso = /403|denied|forbidden|itemNotFound|404/i.test(e.message);
+    tb.innerHTML = `<tr><td colspan="6" class="empty">${sinPermiso ? 'Tu cuenta no tiene permiso para ver el log de cambios. Pide acceso de lectura a la lista LogCambios.' : 'No se pudo leer el log: ' + esc(e.message)}</td></tr>`;
+  }
+}
+
 /* ---------------- Exportación controlada ---------------- */
 async function exportar() {
   if (!state.filtrados.length) return toast('No hay datos para exportar con estos filtros.', true);
@@ -670,15 +688,17 @@ async function exportar() {
 }
 
 /* ---------------- Navegación y eventos ---------------- */
-const TITULOS = { resumen: 'Resumen', mapa: 'Mapa de marcaciones', jornadas: 'Asistencia', detalle: 'Marcaciones', auditoria: 'Registro de exportaciones' };
+const TITULOS = { resumen: 'Resumen', mapa: 'Mapa de marcaciones', jornadas: 'Asistencia', detalle: 'Marcaciones', auditoria: 'Registro de exportaciones', cambios: 'Log de cambios' };
 function irA(tab) {
   state.tab = tab;
   $$('.nav-item').forEach((b) => (b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   $$('.tab').forEach((t) => (t.hidden = t.id !== 'tab-' + tab));
   $('#pageTitle').textContent = TITULOS[tab];
-  $('.filterbar').hidden = tab === 'auditoria';
+  $('.filterbar').hidden = tab === 'auditoria' || tab === 'cambios';
   if (tab === 'mapa' && state.rango) renderMapa();
   if (tab === 'auditoria') renderAuditoria();
+  if (tab === 'cambios') { $('#pageSub').textContent = 'Alertas de ediciones hechas por fuera de la app'; renderCambios(); }
+  else if (state.rango) $('#pageSub').textContent = state.rango.desde === state.rango.hasta ? `${cap(fmtFechaLarga(state.rango.desde))} · ${fmtFecha(state.rango.desde)}` : `Del ${fmtFecha(state.rango.desde)} al ${fmtFecha(state.rango.hasta)}`;
 }
 $$('.nav-item').forEach((b) => b.addEventListener('click', () => irA(b.dataset.tab)));
 $$('.seg button').forEach((b) => b.addEventListener('click', () => aplicarPreset(b.dataset.preset)));
@@ -750,6 +770,11 @@ function demoMarcaciones(desde, hasta) {
 function demoAuditoria() {
   return [3, 26, 50].map((h, i) => ({ createdDateTime: new Date(Date.now() - h * 3600e3).toISOString(),
     fields: { Usuario: 'admin@empresa.com', Filtros: ['Desde 01/11/2026 · Hasta 30/11/2026', 'Desde 24/11/2026 · Hasta 30/11/2026 · Municipio Soacha', 'Desde 01/11/2026 · Hasta 15/11/2026'][i], Registros: ['1180', '96', '540'][i] } }));
+}
+
+function demoCambios() {
+  const h = (x) => new Date(Date.now() - x * 3600e3).toISOString();
+  return [{ createdDateTime: h(5), fields: { Title: 'Marcaciones', Registro: 'e4512de4-9112-4424-bce4-075b8d02a09a - Camila Pérez', ModificadoPor: 'cuenta.celular@empresa.com', FechaCreacion: h(30), FechaModificacion: h(5.1), Detalle: 'Tipo: Fin almuerzo / Fecha marcada: 01/12/2026 02:00 PM / Versión: 3.0' } }];
 }
 
 init().then(resetIdle);

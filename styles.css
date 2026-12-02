@@ -285,3 +285,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
   .card-h{flex-wrap:wrap}
   .map{height:420px}
 }
+
+/* Log de cambios: texto en varias líneas para que quepa sin scroll horizontal */
+#tblCambios td{white-space:normal;vertical-align:top}
+#tblCambios td:last-child{min-width:260px}
